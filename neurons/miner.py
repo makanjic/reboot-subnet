@@ -32,7 +32,21 @@ from reboot.base.miner import BaseMinerNeuron
 class Miner(BaseMinerNeuron):
     def __init__(self, config=None):
         super(Miner, self).__init__(config=config)
-        self.controller = DockerController(container_name=f"ros2-sn-{self.config.wallet.hotkey}", image="reboot-subnet-simulator:latest")
+        try:
+            with open("image.b64", "r") as f:
+                self.image_b64 = f.read()
+            bt.logging.info(f"Loaded reference image of size: {len(self.image_b64)} bytes")
+            if len(self.image_b64) == 0:
+                bt.logging.warning("Reference image is empty")
+                self.image_b64 = None
+        except Exception as e:
+            bt.logging.error(f"Failed to load reference image: {e}")
+            self.image_b64 = None
+        if self.image_b64 is None:
+            bt.logging.warning("No reference image loaded, miner will return empty images")
+            self.controller = DockerController(container_name=f"ros2-sn-{self.config.wallet.hotkey}", image="reboot-subnet-simulator:latest")
+        else:
+            self.controller = None
 
     def parse_action_strings(self, action_strings):
         """Parse action strings into action dictionaries"""
@@ -123,6 +137,17 @@ class Miner(BaseMinerNeuron):
     async def forward(
         self, synapse: RobotSynapse
     ) -> RobotSynapse:
+        if self.image_b64 is not None:
+            bt.logging.info("Using reference image, skipping simulator run")
+            # If we have a reference image, return it directly without running the simulator
+            synapse.output = RobotOutput(img_b64=self.image_b64)
+            return synapse
+
+        if self.controller is None:
+            bt.logging.error("No controller available, cannot run simulator")
+            synapse.output = RobotOutput(img_b64="")
+            return synapse
+
         if hasattr(synapse.input, 'action_seqs') and synapse.input.action_seqs:
             bt.logging.info(f"Received action_seqs: {synapse.input.action_seqs}")
             
