@@ -32,7 +32,7 @@ from reboot.base.miner import BaseMinerNeuron
 class Miner(BaseMinerNeuron):
     def __init__(self, config=None):
         super(Miner, self).__init__(config=config)
-        self.controller = DockerController(container_name="ros2-sn", image="reboot-subnet-simulator:latest")
+        self.controller = DockerController(container_name=f"ros2-sn-{self.config.wallet.hotkey}", image="reboot-subnet-simulator:latest")
 
     def parse_action_strings(self, action_strings):
         """Parse action strings into action dictionaries"""
