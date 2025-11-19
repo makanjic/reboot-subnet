@@ -158,27 +158,32 @@ class Miner(BaseMinerNeuron):
             )
             return True, "Missing dendrite or hotkey"
 
-        uid = self.metagraph.hotkeys.index(synapse.dendrite.hotkey)
-        if (
-            not self.config.blacklist.allow_non_registered
-            and synapse.dendrite.hotkey not in self.metagraph.hotkeys
-        ):
-            # Ignore requests from un-registered entities.
-            bt.logging.trace(
-                f"Blacklisting un-registered hotkey {synapse.dendrite.hotkey}"
-            )
-            return True, "Unrecognized hotkey"
+        dendrite_ip = synapse.dendrite.ip
+        if synapse.dendrite.hotkey not in self.metagraph.hotkeys:
+            if self.config.blacklist.allow_non_registered:
+                bt.logging.warning(
+                    f"Allowing un-registered hotkey {synapse.dendrite.hotkey} due to config, from {dendrite_ip}"
+                )
+                return False, "Allowing un-registered hotkey due to config"
+            else:
+                # Ignore requests from un-registered entities.
+                bt.logging.warning(
+                    f"Blacklisting un-registered hotkey {synapse.dendrite.hotkey}, from {dendrite_ip}"
+                )
+                return True, "Unrecognized hotkey"
 
+        uid = self.metagraph.hotkeys.index(synapse.dendrite.hotkey)
+        axon_ip = self.metagraph.axons[uid].ip
         if self.config.blacklist.force_validator_permit:
             # If the config is set to force validator permit, then we should only allow requests from validators.
             if not self.metagraph.validator_permit[uid]:
                 bt.logging.warning(
-                    f"Blacklisting a request from non-validator hotkey {synapse.dendrite.hotkey}"
+                    f"Blacklisting a request from non-validator hotkey {synapse.dendrite.hotkey}, from {dendrite_ip}, at {axon_ip}"
                 )
                 return True, "Non-validator hotkey"
 
-        bt.logging.trace(
-            f"Not Blacklisting recognized hotkey {synapse.dendrite.hotkey}"
+        bt.logging.info(
+            f"Not Blacklisting recognized hotkey {synapse.dendrite.hotkey}, from {dendrite_ip}, at {axon_ip}"
         )
         return False, "Hotkey recognized!"
 
